@@ -1,40 +1,68 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="header-row">
+<div class="header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
     <div class="header-section">
-        <h2>Sales & Stock Reports</h2>
-        <p>Historical invoice performance pulled from the centralized server.</p>
+        <h2>Financial & Stock Reports</h2>
+        <p>Comprehensive transaction audits and live inventory valuations suitable for CA tax filing.</p>
     </div>
 
-    <form method="GET" action="{{ url_for('web.reports') }}" class="inline-form">
-        <select name="period" onchange="this.form.submit()">
-            <option value="monthly" {% if period == 'monthly' %}selected{% endif %}>Last 1 Month</option>
-            <option value="3months" {% if period == '3months' %}selected{% endif %}>Last 3 Months</option>
-            <option value="6months" {% if period == '6months' %}selected{% endif %}>Last 6 Months</option>
-            <option value="yearly" {% if period == 'yearly' %}selected{% endif %}>Last 1 Year</option>
-        </select>
-    </form>
+    <div style="display: flex; gap: 1rem; align-items: center;">
+        <form method="GET" action="{{ url_for('web.reports') }}" class="inline-form">
+            <select name="period" onchange="this.form.submit()" style="padding: 0.6rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); font-weight: 600;">
+                <option value="monthly" {% if period == 'monthly' %}selected{% endif %}>Last 1 Month</option>
+                <option value="3months" {% if period == '3months' %}selected{% endif %}>Last 3 Months</option>
+                <option value="6months" {% if period == '6months' %}selected{% endif %}>Last 6 Months</option>
+                <option value="yearly" {% if period == 'yearly' %}selected{% endif %}>Last 1 Year</option>
+            </select>
+        </form>
+        <a href="{{ url_for('web.export_sales', period=period) }}" class="btn btn-primary" style="background: #10b981;">
+            <i class="ph ph-file-xls"></i> Export Sales
+        </a>
+        <a href="{{ url_for('web.export_stock') }}" class="btn btn-primary" style="background: #b58c52;">
+            <i class="ph ph-file-xls"></i> Export Stock Report
+        </a>
+    </div>
 </div>
 
-<div class="dashboard-grid report-grid">
+<div class="dashboard-grid report-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
     <div class="glass-card stat-card accent-card">
-        <h3>Total Sales</h3>
+        <h3>Total Gross Sales</h3>
         <p>Rs {{ "%.2f"|format(total_sales) }}</p>
     </div>
+    <div class="glass-card stat-card">
+        <h3>Taxable Value</h3>
+        <p>Rs {{ "%.2f"|format(taxable_value) }}</p>
+        <small style="color: var(--text-muted); font-size: 0.75rem;">(Gross - Discounts)</small>
+    </div>
+    <div class="glass-card stat-card">
+        <h3>GST Collected</h3>
+        <p>Rs {{ "%.2f"|format(total_gst) }}</p>
+    </div>
     <div class="glass-card stat-card success-card">
-        <h3>Total Profit</h3>
+        <h3>Net Profit</h3>
         <p>Rs {{ "%.2f"|format(total_profit) }}</p>
     </div>
     <div class="glass-card stat-card">
-        <h3>Invoices Generated</h3>
-        <p>{{ total_invoices }}</p>
+        <h3>Stock Value (Cost)</h3>
+        <p>Rs {{ "%.2f"|format(total_stock_value_cost) }}</p>
+        <small style="color: var(--text-muted); font-size: 0.75rem;">(Ending Inventory)</small>
     </div>
 </div>
 
-<div class="glass-card">
-    <div class="section-title-row">
-        <h3>Sales History</h3>
+<!-- Tabs to view Sales or Stock -->
+<div style="display: flex; gap: 1rem; border-bottom: 2px solid var(--border); margin-bottom: 1.5rem; padding-bottom: 0.5rem;">
+    <button onclick="switchTab('salesTab', 'stockTab', this)" class="tab-btn active-tab" style="background: none; border: none; font-size: 1.1rem; font-weight: 600; cursor: pointer; color: var(--text); padding: 0.5rem 1rem; border-bottom: 3px solid var(--primary-accent);">
+        Sales History
+    </button>
+    <button onclick="switchTab('stockTab', 'salesTab', this)" class="tab-btn" style="background: none; border: none; font-size: 1.1rem; font-weight: 600; cursor: pointer; color: var(--text-muted); padding: 0.5rem 1rem; border-bottom: 3px solid transparent;">
+        Current Stock Valuation
+    </button>
+</div>
+
+<div id="salesTab" class="tab-content glass-card">
+    <div class="section-title-row" style="margin-bottom: 1rem;">
+        <h3>Sales Records</h3>
     </div>
     <div class="table-container">
         <table>
@@ -44,9 +72,12 @@
                     <th>Invoice ID</th>
                     <th>Customer</th>
                     <th>Subtotal</th>
+                    <th>Discount</th>
+                    <th>Taxable</th>
                     <th>GST</th>
-                    <th>Profit</th>
                     <th>Total</th>
+                    <th>Paid</th>
+                    <th>Due</th>
                     <th>Action</th>
                 </tr>
             </thead>
@@ -57,20 +88,105 @@
                     <td class="strong">{{ inv.invoice_number }}</td>
                     <td>{{ inv.customer_name }}</td>
                     <td>Rs {{ "%.2f"|format(inv.subtotal) }}</td>
+                    <td class="danger-text">-Rs {{ "%.2f"|format(inv.discount_amount) }}</td>
+                    <td>Rs {{ "%.2f"|format(inv.subtotal - inv.discount_amount) }}</td>
                     <td>Rs {{ "%.2f"|format(inv.gst_amount) }}</td>
-                    <td class="success-text">Rs {{ "%.2f"|format(inv.total_profit) }}</td>
                     <td class="strong">Rs {{ "%.2f"|format(inv.total_amount) }}</td>
+                    <td class="success-text" style="font-weight: 600;">Rs {{ "%.2f"|format(inv.amount_paid if inv.amount_paid is not None else inv.total_amount) }}</td>
+                    <td class="{% if inv.amount_remaining and inv.amount_remaining > 0 %}danger-text{% endif %}" style="font-weight: 600;">
+                        Rs {{ "%.2f"|format(inv.amount_remaining if inv.amount_remaining is not None else 0.0) }}
+                    </td>
                     <td>
                         <a href="{{ url_for('web.view_invoice', invoice_id=inv.id) }}" class="btn btn-secondary btn-small">View</a>
                     </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="8" class="empty-row">No sales found for this period.</td>
+                    <td colspan="11" class="empty-row">No sales found for this period.</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<div id="stockTab" class="tab-content glass-card" style="display: none;">
+    <div class="section-title-row" style="margin-bottom: 1rem;">
+        <h3>Stock Valuation Directory</h3>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Product Name</th>
+                    <th>Current Stock</th>
+                    <th>Purchase Price</th>
+                    <th>Selling Price</th>
+                    <th>Total Cost Value</th>
+                    <th>Total Sale Value</th>
+                    <th>Potential Profit</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td class="strong">{{ p.name }}</td>
+                    <td>{{ p.stock }}</td>
+                    <td>Rs {{ "%.2f"|format(p.purchase_price) }}</td>
+                    <td>Rs {{ "%.2f"|format(p.price) }}</td>
+                    <td>Rs {{ "%.2f"|format(p.purchase_price * p.stock) }}</td>
+                    <td class="strong">Rs {{ "%.2f"|format(p.price * p.stock) }}</td>
+                    <td class="success-text">Rs {{ "%.2f"|format((p.price - p.purchase_price) * p.stock) }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-row">No inventory products found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="glass-card" style="margin-top: 2.5rem; border-top: 3px solid #3b82f6;">
+    <h3 style="margin-bottom: 0.5rem;"><i class="ph ph-database" style="vertical-align: middle;"></i> Database Backup & Recovery</h3>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+        Export all database tables (Products, Invoices, Dealer Purchases, and Users) to a portable JSON file. You can import this file to restore the database or migrate between SQLite and MySQL.
+    </p>
+    
+    <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
+        <div>
+            <a href="{{ url_for('web.database_backup') }}" class="btn btn-primary" style="background: #3b82f6; display: inline-flex; align-items: center; gap: 0.5rem;">
+                <i class="ph ph-download-simple"></i> Download Backup (JSON)
+            </a>
+        </div>
+        
+        <div style="border-left: 2px solid var(--border); padding-left: 2rem; flex: 1; min-width: 250px;">
+            <form action="{{ url_for('web.database_restore') }}" method="POST" enctype="multipart/form-data" style="display: flex; align-items: center; gap: 1rem;" onsubmit="return confirm('WARNING: Restoring from a backup will overwrite all existing products, invoices, dealer purchases, and user accounts. Are you sure you want to proceed?');">
+                <input type="file" name="backup_file" accept=".json" required style="padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); outline: none;">
+                <button type="submit" class="btn btn-danger" style="background: #ef4444; display: inline-flex; align-items: center; gap: 0.5rem;">
+                    <i class="ph ph-upload-simple"></i> Restore Database
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function switchTab(activeId, inactiveId, btn) {
+    document.getElementById(activeId).style.display = 'block';
+    document.getElementById(inactiveId).style.display = 'none';
+    
+    // Switch active class on buttons
+    const btns = btn.parentNode.getElementsByClassName('tab-btn');
+    for (let b of btns) {
+        b.classList.remove('active-tab');
+        b.style.color = 'var(--text-muted)';
+        b.style.borderBottom = '3px solid transparent';
+    }
+    btn.classList.add('active-tab');
+    btn.style.color = 'var(--text)';
+    btn.style.borderBottom = '3px solid var(--primary-accent)';
+}
+</script>
 {% endblock %}

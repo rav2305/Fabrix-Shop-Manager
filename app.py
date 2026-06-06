@@ -11,4 +11,5 @@ if __name__ == "__main__":
         host=app.config["APP_HOST"],
         port=app.config["APP_PORT"],
         debug=app.config["DEBUG"],
+        allow_unsafe_werkzeug=True,
     )

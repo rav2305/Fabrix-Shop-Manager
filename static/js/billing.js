@@ -5,12 +5,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const customerName = document.getElementById("customerName");
     const customerPhone = document.getElementById("customerPhone");
     const paymentMode = document.getElementById("paymentMode");
-    const discountPercent = document.getElementById("discountPercent");
+    const discountType = document.getElementById("discountType");
+    const discountValue = document.getElementById("discountValue");
+    const amountPaid = document.getElementById("amountPaid");
+    const summaryDue = document.getElementById("summaryDue");
     const gstPercent = document.getElementById("gstPercent");
     const summarySubtotal = document.getElementById("summarySubtotal");
     const summaryTotal = document.getElementById("summaryTotal");
     const addBillItemButton = document.getElementById("addBillItemButton");
     const generateBillButton = document.getElementById("generateBillButton");
+
+    let userModifiedPaidAmount = false;
 
     let products = [];
     let billItems = [];
@@ -109,11 +114,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateSummary() {
         const subtotal = Number(summarySubtotal.textContent || 0);
-        const discount = Number(discountPercent.value || 0);
+        const dType = discountType.value;
+        const dVal = Number(discountValue.value || 0);
         const gst = Number(gstPercent.value || 0);
-        const afterDiscount = subtotal - subtotal * (discount / 100);
-        const total = afterDiscount + afterDiscount * (gst / 100);
+
+        let discountAmount = 0;
+        if (dType === "amount") {
+            discountAmount = dVal;
+        } else {
+            discountAmount = subtotal * (dVal / 100);
+        }
+
+        const afterDiscount = Math.max(0, subtotal - discountAmount);
+        const gstAmount = afterDiscount * (gst / 100);
+        const total = afterDiscount + gstAmount;
+
         summaryTotal.textContent = total.toFixed(2);
+
+        if (!userModifiedPaidAmount) {
+            amountPaid.value = total.toFixed(2);
+        }
+        
+        const paid = Number(amountPaid.value || 0);
+        const remaining = Math.max(0, total - paid);
+        summaryDue.textContent = remaining.toFixed(2);
     }
 
     addBillItemButton.addEventListener("click", () => {
@@ -166,8 +190,13 @@ document.addEventListener("DOMContentLoaded", () => {
         renderItems();
     });
 
-    discountPercent.addEventListener("input", updateSummary);
+    discountType.addEventListener("change", updateSummary);
+    discountValue.addEventListener("input", updateSummary);
     gstPercent.addEventListener("input", updateSummary);
+    amountPaid.addEventListener("input", () => {
+        userModifiedPaidAmount = true;
+        updateSummary();
+    });
 
     generateBillButton.addEventListener("click", async () => {
         if (!billItems.length) {
@@ -184,8 +213,10 @@ document.addEventListener("DOMContentLoaded", () => {
             customer_name: customerName.value.trim(),
             customer_phone: customerPhone.value.trim(),
             payment_mode: paymentMode.value,
-            discount_percent: Number(discountPercent.value || 0),
+            discount_type: discountType.value,
+            discount_value: Number(discountValue.value || 0),
             gst_percent: Number(gstPercent.value || 0),
+            amount_paid: Number(amountPaid.value || 0),
             items: billItems,
         };
 

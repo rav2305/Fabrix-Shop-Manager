@@ -69,15 +69,27 @@ def create_bill(payload):
                 )
             )
 
-        discount_percent = parse_decimal(
-            payload.get("discount_percent", 0), "discount_percent"
-        )
+        discount_type = payload.get("discount_type", "percent")
+        discount_value = parse_decimal(payload.get("discount_value", 0), "discount_value")
         gst_percent = parse_decimal(payload.get("gst_percent", 0), "gst_percent")
-        discount_amount = quantize_money(subtotal * (discount_percent / 100))
+
+        if discount_type == "amount":
+            discount_amount = quantize_money(discount_value)
+            discount_percent = quantize_money((discount_amount / subtotal * 100) if subtotal > 0 else Decimal("0.00"))
+        else:
+            discount_percent = quantize_money(discount_value)
+            discount_amount = quantize_money(subtotal * (discount_percent / 100))
+
         after_discount = quantize_money(subtotal - discount_amount)
         gst_amount = quantize_money(after_discount * (gst_percent / 100))
         total_amount = quantize_money(after_discount + gst_amount)
         total_profit = quantize_money(after_discount - total_purchase_cost)
+
+        # Handle partial payment
+        amount_paid = parse_decimal(payload.get("amount_paid"), "amount_paid") if payload.get("amount_paid") is not None else total_amount
+        if amount_paid > total_amount:
+            amount_paid = total_amount
+        amount_remaining = quantize_money(total_amount - amount_paid)
 
         invoice = Invoice(
             invoice_number=_generate_invoice_number(),
@@ -87,9 +99,13 @@ def create_bill(payload):
             subtotal=subtotal,
             discount_percent=discount_percent,
             discount_amount=discount_amount,
+            discount_type=discount_type,
+            discount_value=discount_value,
             gst_percent=gst_percent,
             gst_amount=gst_amount,
             total_amount=total_amount,
+            amount_paid=amount_paid,
+            amount_remaining=amount_remaining,
             total_profit=total_profit,
             items=invoice_items,
         )
@@ -143,6 +159,8 @@ def serialize_invoice_summary(invoice):
         "gst_amount": float(invoice.gst_amount),
         "discount_amount": float(invoice.discount_amount),
         "total_amount": float(invoice.total_amount),
+        "amount_paid": float(invoice.amount_paid) if invoice.amount_paid is not None else float(invoice.total_amount),
+        "amount_remaining": float(invoice.amount_remaining) if invoice.amount_remaining is not None else 0.0,
         "total_profit": float(invoice.total_profit),
     }
 
@@ -152,6 +170,8 @@ def serialize_invoice_detail(invoice):
     payload.update(
         {
             "discount_percent": float(invoice.discount_percent),
+            "discount_type": invoice.discount_type,
+            "discount_value": float(invoice.discount_value),
             "gst_percent": float(invoice.gst_percent),
             "items": [
                 {

@@ -216,14 +216,14 @@
     <div class="invoice-box" id="invoiceContent">
         <div class="action-buttons" data-html2canvas-ignore="true">
             <button class="btn" style="background: #10b981;" onclick="downloadPDF()">Download PDF</button>
-            <a href="https://wa.me/{% if invoice.customer_phone %}{{ invoice.customer_phone|replace(' ', '')|replace('+','') }}{% endif %}?text=Hello%20{{ invoice.customer_name|urlencode }},%20your%20invoice%20for%20Rs.%20{{ '%.2f'|format(invoice.total_amount) }}%20from%20Fabrix%20is%20ready.%20Invoice%20ID:%20{{ invoice.invoice_number }}" target="_blank" class="btn" style="background: #25D366; color: white;">WhatsApp</a>
+            <a href="https://wa.me/{% if invoice.customer_phone %}{{ invoice.customer_phone|replace(' ', '')|replace('+','') }}{% endif %}?text=Hello%20{{ invoice.customer_name|urlencode }},%0A%0AThanks%20for%20visiting%20Fabrix%20and%20shopping%20with%20us!%20%F0%9F%9B%8D%EF%B8%8F%0A%0AJoin%20our%20community%20to%20stay%20updated%20with%20new%20collections%20and%20deals:%20%20https://chat.whatsapp.com/DOkCF1xxaQeB0kjzjLu8UR%0A%0AYour%20invoice%20for%20order%20%23{{ invoice.invoice_number }}%20is%20attached%20here.%0ATotal:%20%E2%82%B9{{ "%.0f"|format(invoice.total_amount) }}%0A%0A%F0%9F%93%8D%20SUPER%20MALL-2,%20FF/152,%20Infocity,%20Gandhinagar,%20Gujarat%20382007%0A%0AThanks%20again%20for%20your%20purchase%E2%80%94hope%20to%20see%20you%20again%20soon!" target="_blank" class="btn" style="background: #25D366; color: white;">WhatsApp</a>
             <button class="btn" onclick="window.print()">Print</button>
             <a href="{{ url_for('web.dashboard') }}" class="btn" style="background: #e5e5e5; color: black;">Back to Dashboard</a>
         </div>
 
         <div class="header">
             <div class="brand">
-                <div class="brand-logo">FEBRIX<br><span style="font-size: 0.4rem; font-weight: normal; letter-spacing: 2px;">WEAR IT WELL</span></div>
+                <div class="brand-logo">FABRIX<br><span style="font-size: 0.4rem; font-weight: normal; letter-spacing: 2px;">WEAR IT WELL</span></div>
             </div>
             <div class="company-details">
                 <div><strong>Owner:</strong> <span>Sagar Chawariya</span></div>
@@ -300,6 +300,16 @@
                     <span>TOTAL</span>
                     <span>₹ {{ "%.2f"|format(invoice.total_amount) }}</span>
                 </div>
+                {% if invoice.amount_paid is defined and invoice.amount_paid != invoice.total_amount %}
+                <div class="totals-row" style="color: #10b981; font-weight: 600; font-size: 0.9rem; padding-top: 0.5rem;">
+                    <strong>AMOUNT PAID</strong>
+                    <span>₹ {{ "%.2f"|format(invoice.amount_paid) }}</span>
+                </div>
+                <div class="totals-row" style="color: #ef4444; font-weight: 600; font-size: 0.9rem; padding-top: 0.3rem;">
+                    <strong>AMOUNT DUE</strong>
+                    <span>₹ {{ "%.2f"|format(invoice.amount_remaining) }}</span>
+                </div>
+                {% endif %}
             </div>
         </div>
 

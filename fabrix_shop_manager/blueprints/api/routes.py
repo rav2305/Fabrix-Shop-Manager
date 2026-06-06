@@ -11,6 +11,17 @@ from ...services.inventory_service import (
     update_product,
     update_stock,
 )
+from ...services.dealer_service import (
+    create_purchase,
+    get_purchases,
+    update_purchase,
+    delete_purchase,
+)
+from ...services.user_service import (
+    create_new_user,
+    get_users_list,
+    delete_user_account,
+)
 from ...utils.exceptions import AppError, ValidationError
 
 
@@ -99,3 +110,48 @@ def stock_update_route():
     payload = request.get_json(silent=True) or {}
     products = update_stock(payload)
     return jsonify({"success": True, "products": products})
+
+
+@api_bp.get("/dealer/purchases")
+def get_dealer_purchases_route():
+    purchases = get_purchases()
+    return jsonify({"success": True, "purchases": purchases})
+
+
+@api_bp.post("/dealer/purchase/add")
+def add_dealer_purchase_route():
+    payload = request.get_json(silent=True) or {}
+    purchase = create_purchase(payload)
+    return jsonify({"success": True, "purchase": purchase}), 201
+
+
+@api_bp.put("/dealer/purchase/update/<int:purchase_id>")
+def update_dealer_purchase_route(purchase_id):
+    payload = request.get_json(silent=True) or {}
+    purchase = update_purchase(purchase_id, payload)
+    return jsonify({"success": True, "purchase": purchase})
+
+
+@api_bp.delete("/dealer/purchase/delete/<int:purchase_id>")
+def delete_dealer_purchase_route(purchase_id):
+    res = delete_purchase(purchase_id)
+    return jsonify({"success": True, "result": res})
+
+
+@api_bp.get("/users")
+def get_users_route():
+    users = get_users_list()
+    return jsonify({"success": True, "users": users})
+
+
+@api_bp.post("/users/add")
+def add_user_route():
+    payload = request.get_json(silent=True) or {}
+    user = create_new_user(payload)
+    return jsonify({"success": True, "user": user}), 201
+
+
+@api_bp.delete("/users/delete/<int:user_id>")
+def delete_user_route(user_id):
+    res = delete_user_account(user_id)
+    return jsonify({"success": True, "result": res})

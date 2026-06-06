@@ -70,9 +70,12 @@
                 <span>Sub-Total</span>
                 <span>Rs <span id="summarySubtotal">0.00</span></span>
             </div>
-            <div class="summary-row summary-input-row">
-                <span>Discount (%)</span>
-                <input type="number" id="discountPercent" value="0" min="0" max="100">
+            <div class="summary-row summary-input-row" style="align-items: center; justify-content: space-between;">
+                <select id="discountType" style="padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-weight: 600; outline: none;">
+                    <option value="percent">Discount (%)</option>
+                    <option value="amount">Discount (Rs)</option>
+                </select>
+                <input type="number" id="discountValue" value="0" min="0" style="width: 80px; padding: 0.3rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); text-align: right;">
             </div>
             <div class="summary-row summary-input-row">
                 <span>GST (%)</span>
@@ -81,6 +84,14 @@
             <div class="summary-row total-row">
                 <span>Grand Total</span>
                 <span>Rs <span id="summaryTotal">0.00</span></span>
+            </div>
+            <div class="summary-row summary-input-row" style="align-items: center; justify-content: space-between;">
+                <span>Amount Paid (Rs)</span>
+                <input type="number" id="amountPaid" value="0" min="0" style="width: 80px; padding: 0.3rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); text-align: right;">
+            </div>
+            <div class="summary-row" style="font-weight: 600; color: #ef4444;">
+                <span>Amount Due</span>
+                <span>Rs <span id="summaryDue">0.00</span></span>
             </div>
         </div>
 

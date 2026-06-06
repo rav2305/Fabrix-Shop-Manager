@@ -5,7 +5,7 @@ from flask import Flask, jsonify, render_template, request
 from .blueprints.api.routes import api_bp
 from .blueprints.web.routes import web_bp
 from .config import get_config
-from .extensions import init_extensions
+from .extensions import init_extensions, db
 from .sockets.events import register_socket_handlers
 from .utils.exceptions import AppError
 
@@ -23,8 +23,51 @@ def create_app(config_object=None):
     register_blueprints(app)
     register_error_handlers(app)
     register_socket_handlers()
+    setup_database_schema(app)
 
     return app
+
+
+def setup_database_schema(app):
+    from sqlalchemy import inspect, text
+    with app.app_context():
+        db.create_all()
+        try:
+            inspector = inspect(db.engine)
+            if "invoices" in inspector.get_table_names():
+                columns = [c["name"] for c in inspector.get_columns("invoices")]
+                alterations = []
+                if "discount_type" not in columns:
+                    alterations.append("ALTER TABLE invoices ADD COLUMN discount_type VARCHAR(20) NOT NULL DEFAULT 'percent'")
+                if "discount_value" not in columns:
+                    alterations.append("ALTER TABLE invoices ADD COLUMN discount_value NUMERIC(12, 2) NOT NULL DEFAULT 0.00")
+                if "amount_paid" not in columns:
+                    alterations.append("ALTER TABLE invoices ADD COLUMN amount_paid NUMERIC(12, 2) NOT NULL DEFAULT 0.00")
+                if "amount_remaining" not in columns:
+                    alterations.append("ALTER TABLE invoices ADD COLUMN amount_remaining NUMERIC(12, 2) NOT NULL DEFAULT 0.00")
+
+                for sql in alterations:
+                    try:
+                        db.session.execute(text(sql))
+                        db.session.commit()
+                    except Exception as e:
+                        db.session.rollback()
+            
+            # Seed default admin user if none exists
+            from .models import User
+            from sqlalchemy import select
+            from werkzeug.security import generate_password_hash
+            user_exists = db.session.execute(select(User).limit(1)).scalar_one_or_none()
+            if not user_exists:
+                default_user = User(
+                    username="sagarsarajput7773@gmail.com",
+                    password_hash=generate_password_hash("Effective1"),
+                    role="Admin"
+                )
+                db.session.add(default_user)
+                db.session.commit()
+        except Exception as e:
+            db.session.rollback()
 
 
 def register_blueprints(app: Flask) -> None:
